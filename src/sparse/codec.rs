@@ -1,3 +1,4 @@
+use destream::de::FromStream;
 use destream::en::EncodeSeq;
 use destream::{de, en};
 use futures::stream;
@@ -52,78 +53,60 @@ where
     }
 }
 
-struct Payload<'a, T>(&'a [T]);
-
-impl<'en, T: StorageValue> en::IntoStream<'en> for Payload<'en, T> {
-    fn into_stream<E: en::Encoder<'en>>(self, encoder: E) -> Result<E::Ok, E::Error> {
-        encoder.encode_seq_stream(stream::iter(self.0.iter().copied().map(T::into_wire)))
-    }
-}
-
-struct Rows<T>(Vec<Vec<SparseCell<T>>>);
-
-impl<T> From<Rows<T>> for Vec<Vec<SparseCell<T>>> {
-    fn from(rows: Rows<T>) -> Self {
-        rows.0
-    }
-}
-
-impl<T: StorageValue> de::FromStream for Rows<T> {
-    type Context = ();
-
-    async fn from_stream<D: de::Decoder>(_: (), decoder: &mut D) -> Result<Self, D::Error> {
-        let mut seq = decoder.open_container(de::Kind::Seq, None).await?;
-        let mut rows = Vec::new();
-        let mut remaining = MAX_NODE_VALUES;
-        while seq.slot() != de::Slot::End {
-            if rows.len() == MAX_NODE_ENTRIES {
-                return Err(de::Error::custom("too many sparse rows"));
-            }
-
-            let mut fields = decoder.open_container(de::Kind::Seq, None).await?;
-            if fields.slot() == de::Slot::End {
-                return Err(de::Error::custom("missing sparse block ID"));
-            }
-
-            let key = SparseCell::Key(u64::from_stream((), decoder).await?);
-            decoder.finish_child(&mut fields).await?;
-            let row = if fields.slot() == de::Slot::End {
-                vec![key]
-            } else {
-                let mut payload = decoder.open_container(de::Kind::Seq, None).await?;
-                let mut values = Vec::new();
-                let limit = remaining.min(MAX_BLOCK_CAPACITY);
-                while payload.slot() != de::Slot::End {
-                    if values.len() == limit {
-                        return Err(de::Error::custom("too many sparse payload values"));
-                    }
-
-                    let value = T::Wire::from_stream((), decoder).await?;
-                    decoder.finish_child(&mut payload).await?;
-                    values.try_reserve(1).map_err(de::Error::custom)?;
-                    values.push(T::from_wire(value));
-                }
-
-                if values.is_empty() {
-                    return Err(de::Error::custom("empty sparse block"));
-                }
-
-                decoder.finish_child(&mut fields).await?;
-                if fields.slot() != de::Slot::End {
-                    return Err(de::Error::custom("unexpected sparse row field"));
-                }
-
-                remaining -= values.len();
-                vec![key, SparseCell::Payload(values)]
-            };
-
-            decoder.finish_child(&mut seq).await?;
-            rows.try_reserve(1).map_err(de::Error::custom)?;
-            rows.push(row);
+async fn decode_rows<T: StorageValue, D: de::Decoder>(
+    decoder: &mut D,
+) -> Result<Vec<Vec<SparseCell<T>>>, D::Error> {
+    let mut seq = decoder.open_container(de::Kind::Seq, None).await?;
+    let mut rows = Vec::new();
+    let mut remaining = MAX_NODE_VALUES;
+    while seq.slot() != de::Slot::End {
+        if rows.len() == MAX_NODE_ENTRIES {
+            return Err(de::Error::custom("too many sparse rows"));
         }
 
-        Ok(Self(rows))
+        let mut fields = decoder.open_container(de::Kind::Seq, None).await?;
+        if fields.slot() == de::Slot::End {
+            return Err(de::Error::custom("missing sparse block ID"));
+        }
+
+        let key = SparseCell::Key(u64::from_stream((), decoder).await?);
+        decoder.finish_child(&mut fields).await?;
+        let row = if fields.slot() == de::Slot::End {
+            vec![key]
+        } else {
+            let mut payload = decoder.open_container(de::Kind::Seq, None).await?;
+            let mut values = Vec::new();
+            let limit = remaining.min(MAX_BLOCK_CAPACITY);
+            while payload.slot() != de::Slot::End {
+                if values.len() == limit {
+                    return Err(de::Error::custom("too many sparse payload values"));
+                }
+
+                let value = T::Wire::from_stream((), decoder).await?;
+                decoder.finish_child(&mut payload).await?;
+                values.try_reserve(1).map_err(de::Error::custom)?;
+                values.push(T::from_wire(value));
+            }
+
+            if values.is_empty() {
+                return Err(de::Error::custom("empty sparse block"));
+            }
+
+            decoder.finish_child(&mut fields).await?;
+            if fields.slot() != de::Slot::End {
+                return Err(de::Error::custom("unexpected sparse row field"));
+            }
+
+            remaining -= values.len();
+            vec![key, SparseCell::Payload(values)]
+        };
+
+        decoder.finish_child(&mut seq).await?;
+        rows.try_reserve(1).map_err(de::Error::custom)?;
+        rows.push(row);
     }
+
+    Ok(rows)
 }
 
 impl<T: StorageValue> de::FromStream for SparseNode<T> {
@@ -131,7 +114,7 @@ impl<T: StorageValue> de::FromStream for SparseNode<T> {
 
     async fn from_stream<D: de::Decoder>(_: (), decoder: &mut D) -> Result<Self, D::Error> {
         let node =
-            b_tree::Node::decode_bounded::<Rows<T>, _>((), decoder, MAX_NODE_ENTRIES).await?;
+            b_tree::Node::decode_bounded(decoder, MAX_NODE_ENTRIES, decode_rows::<T, D>).await?;
 
         if matches!(&node, b_tree::Node::Leaf(rows) if rows.iter().any(|row| row.len() != 2)) {
             return Err(de::Error::custom("incomplete sparse leaf row"));
@@ -166,7 +149,11 @@ impl<'en, T: StorageValue> en::ToStream<'en> for SparseNode<T> {
                             }
 
                             remaining -= values.len();
-                            seq.encode_element((*block, Payload(values)))?;
+                            let values = en::SeqStream::from(stream::iter(
+                                values.iter().copied().map(T::into_wire),
+                            ));
+
+                            seq.encode_element((*block, values))?;
                         }
                         _ => return Err(en::Error::custom("invalid sparse row")),
                     }
