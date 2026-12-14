@@ -188,6 +188,8 @@ contract; boolean terminals preserve logical short-circuit/error boundaries.
 ## Mapping and shared storage reads
 
 Storage geometry maps base tensor coordinates to logical block IDs and offsets.
+The empty shape has one dense value at the empty coordinate. Sparse layouts
+require a coordinate axis.
 View geometry maps output coordinates back to those base coordinates. Transform
 composition updates the latter without changing persisted block geometry or
 building an axis index. Dense and sparse owners consume the same bounded address

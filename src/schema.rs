@@ -103,7 +103,7 @@ impl LinearBlocks {
 
         let prefix = match layout {
             Layout::Dense => 0,
-            Layout::Sparse { axis: None } => shape.len(),
+            Layout::Sparse { axis: None } if !shape.is_empty() => shape.len(),
             Layout::Sparse { axis: Some(axis) } if axis < shape.len() => axis + 1,
             Layout::Sparse { .. } => {
                 return Err(Error::InvalidSchema("sparse axis out of bounds".into()));
@@ -217,8 +217,12 @@ pub(crate) fn flat_rectangles(
 ) -> FResult<impl Iterator<Item = Vec<(u64, u64)>> + '_> {
     let shape = schema.shape();
     let strides = schema.strides();
-    // TensorSchema validates a nonempty shape and its complete product.
-    let size = shape[0] * strides[0];
+    // TensorSchema validates the complete product, including rank zero.
+    let size = shape
+        .first()
+        .zip(strides.first())
+        .map_or(1, |(dim, stride)| dim * stride);
+
     if range.start > range.end || range.end > size {
         return Err(Error::InvalidCoord("flat interval out of bounds".into()));
     }
@@ -229,6 +233,11 @@ pub(crate) fn flat_rectangles(
     Ok(std::iter::from_fn(move || {
         if start == end {
             return None;
+        }
+
+        if shape.is_empty() {
+            start = end;
+            return Some(Vec::new());
         }
 
         for ((value, stride), dim) in coord.iter_mut().zip(strides).zip(shape) {
@@ -290,12 +299,6 @@ pub(crate) fn validate_shape_dims<T>(shape: &[T]) -> FResult<()>
 where
     T: Copy + PartialEq + From<u8>,
 {
-    if shape.is_empty() {
-        return Err(Error::InvalidSchema(
-            "tensor shape cannot be empty".to_string(),
-        ));
-    }
-
     if shape.iter().any(|dim| *dim == T::from(0u8)) {
         return Err(Error::InvalidSchema(
             "tensor shape dimensions must be non-zero".to_string(),

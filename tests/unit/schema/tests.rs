@@ -3,6 +3,7 @@ use super::*;
 #[test]
 fn contiguous_strides_valid_shapes() {
     let cases: &[(&str, &[u64], &[u64])] = &[
+        ("rank_zero", &[], &[]),
         ("rank_three", &[4, 5, 6], &[30, 6, 1]),
         ("rank_two", &[2, 3], &[3, 1]),
         ("single_dim", &[7], &[1]),
@@ -24,7 +25,6 @@ fn contiguous_strides_valid_shapes() {
 #[test]
 fn contiguous_strides_reject_invalid_shapes() {
     let cases: &[(&str, &[u64])] = &[
-        ("empty_shape", &[]),
         ("zero_dim", &[3, 0, 4]),
         // 1 * MAX fits, but the next stride multiplies MAX by 2.
         ("overflow", &[3, 2, u64::MAX]),
@@ -46,11 +46,20 @@ fn tensor_schema_new_computes_strides() {
 }
 
 #[test]
-fn tensor_schema_new_rejects_empty_shape() {
-    let err = TensorSchema::new(NumberType::Float(FloatType::F32), Shape::new())
-        .expect_err("empty shape rejected");
+fn rank_zero_has_one_coordinate_and_dense_value() {
+    let schema = TensorSchema::new(NumberType::Float(FloatType::F32), Shape::new()).unwrap();
+    let mut rectangles = flat_rectangles(&schema, 0..1).unwrap();
+    assert_eq!(rectangles.next(), Some(Vec::new()));
+    assert_eq!(rectangles.next(), None);
+    assert_eq!(
+        row_major_coords(&[]).unwrap().collect::<Vec<_>>(),
+        [Vec::<u64>::new()]
+    );
 
-    assert!(matches!(err, crate::Error::InvalidSchema(_)));
+    let storage = StorageSchema::new(&[], Layout::Dense, 10).unwrap();
+    assert_eq!(storage.blocks.count(), 1);
+    assert_eq!(storage.blocks.range(0).unwrap(), 0..1);
+    assert!(StorageSchema::new(&[], Layout::Sparse { axis: None }, 10).is_err());
 }
 
 #[test]
@@ -93,12 +102,6 @@ fn sparse_storage_has_scalar_or_dense_suffix_payloads() {
 fn storage_schema_new_rejects_zero_capacity() {
     let err = StorageSchema::new(&[4, 5, 6], Layout::Dense, 0).expect_err("zero capacity rejected");
     assert!(matches!(err, crate::Error::InvalidLayout(_)));
-}
-
-#[test]
-fn storage_schema_new_rejects_empty_shape() {
-    let err = StorageSchema::new(&[], Layout::Dense, 10).expect_err("empty shape rejected");
-    assert!(matches!(err, crate::Error::InvalidSchema(_)));
 }
 
 #[test]
