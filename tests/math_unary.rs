@@ -1,7 +1,6 @@
 //! Integration tests for `TensorUnary` (`exp`, `ln`, `round`) via lazy
 //! typed `UnaryView` chains over filesystem-backed geometric views.
 
-use common::{FsEntry, create_dense_tensor, create_sparse_tensor, iter_coords, new_dir};
 use fensor::unary::{Exp, Round};
 use fensor::{
     AxisRange, Error, Layout, Tensor, TensorAbs, TensorExpression, TensorGeometry, TensorRead,
@@ -10,6 +9,8 @@ use fensor::{
 use futures::TryStreamExt;
 use ha_ndarray::{axes, range, shape};
 use number_general::{FloatType, NumberType};
+
+use common::{FsEntry, create_dense_tensor, create_sparse_tensor, iter_coords, new_dir};
 
 mod common;
 
@@ -589,7 +590,7 @@ async fn large_sparse_shape_constructs_streams_without_expanding_axes() {
 }
 
 #[tokio::test]
-async fn scalar_view_streaming_is_explicitly_unsupported() {
+async fn scalar_unary_view_streams_one_value() {
     let (root, dir) = new_dir("unary_scalar_view").await;
     let tensor = create_dense_tensor::<f32>(
         dir,
@@ -605,7 +606,7 @@ async fn scalar_view_streaming_is_explicitly_unsupported() {
         .slice(range![AxisRange::At(1)])
         .unwrap();
 
-    assert!(matches!(scalar.read_blocks(), Err(Error::InvalidSchema(_))));
+    common::fixture::blocks(&scalar, &[1.], |a, b| a == b).await;
     common::cleanup(&root).await;
 }
 

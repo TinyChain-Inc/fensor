@@ -1,12 +1,11 @@
 use number_general::DType;
 
 use super::*;
-use crate::Shape;
 
 #[test]
 fn block_consumers_share_order_padding_and_rank_scratch() {
-    assert!(TensorSchema::new(f64::dtype(), Shape::new()).is_err());
     for shape in [
+        vec![],
         vec![1],
         vec![5],
         vec![6],

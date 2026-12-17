@@ -107,9 +107,7 @@ macro_rules! parity {
 }
 
 parity!(u8_parity, u8);
-
 parity!(f32_parity, f32);
-
 parity!(f64_parity, f64);
 
 #[tokio::test]
@@ -338,11 +336,10 @@ async fn bounded_batches_reuse_and_live_reads() {
 
     fixture::blocks(&nested, &[3, 3], |a, b| a == b).await;
     let scalar = nested.slice(smallvec![AxisRange::At(0)]).unwrap();
-    assert_eq!(scalar.read_value(&[]).await.unwrap(), 3);
-    let expanded = scalar.clone().broadcast(smallvec![2, 2]).unwrap();
+    consumers(&scalar, &[3], |a, b| a == b).await;
+    let expanded = scalar.broadcast(smallvec![2, 2]).unwrap();
     fixture::blocks(&expanded, &[3; 4], |a, b| a == b).await;
-    assert!(scalar.read_blocks().is_err());
-    assert!(scalar.read_coordinate_blocks().is_err());
+
     let diag = tensor
         .view()
         .broadcast(smallvec![n, n])

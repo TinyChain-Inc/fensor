@@ -1,6 +1,4 @@
 //! Filesystem-backed binary expression parity and implicit-zero regressions.
-use common::numbers::same;
-use common::{FsEntry, new_dir};
 use fensor::{
     AxisRange, Layout, Tensor, TensorArray, TensorBoolean, TensorBooleanScalar, TensorCast,
     TensorCompare, TensorCompareScalar, TensorElement, TensorExpression, TensorFileEntry,
@@ -14,6 +12,9 @@ use ha_ndarray::{
     shape,
 };
 use number_general::DType;
+
+use common::numbers::same;
+use common::{FsEntry, new_dir};
 
 mod common;
 
@@ -499,7 +500,7 @@ async fn sparse_batch_boundaries_preserve_zero_intermediates_and_order() {
 }
 
 #[tokio::test]
-async fn binary_tree_transforms_preserve_operand_order_and_scalar_limits() {
+async fn binary_tree_transforms_preserve_operand_order_and_scalar_results() {
     let (_a_root, a) = source(&[1f64, 2., 3., 4.], Layout::Dense, 2).await;
     let (_b_root, b) = source(&[2f64, 3., 4., 5.], Layout::Dense, 3).await;
     let difference = a.view().sub(&b.view()).await.unwrap();
@@ -518,17 +519,7 @@ async fn binary_tree_transforms_preserve_operand_order_and_scalar_limits() {
         .unwrap();
 
     check(tree, vec![-9., -5., -9.]).await;
-    let scalar = sum.slice(range![AxisRange::At(0)]).unwrap();
-
-    assert_eq!(scalar.read_value(&[]).await.unwrap(), 3.);
-    assert!(scalar.read_blocks().is_err());
-    let (_dir_root, dir) = new_dir("binary_scalar_copy").await;
-
-    assert!(
-        Tensor::<FsEntry, f64>::copy_from(dir, &scalar, scalar.layout(), 2)
-            .await
-            .is_err()
-    );
+    check(sum.slice(range![AxisRange::At(0)]).unwrap(), vec![3.]).await;
 }
 
 fn backend<T: TensorElement>(values: &[T], sparse: bool) -> ArrayAccess<'static, T> {
@@ -1094,7 +1085,7 @@ async fn conditional_far_end_range_is_bounded_and_validated() {
 }
 
 #[tokio::test]
-async fn conditional_live_sources_transforms_and_scalar_limit() {
+async fn conditional_live_sources_transforms_and_scalar_results() {
     let (_a_root, a) = source(&[1f32, 2., 3., 4.], Layout::Dense, 2).await;
     let (_b_root, b) = source(&[5f32, 6., 7., 8.], Layout::Dense, 3).await;
     let condition = a.view().gt_scalar(2.).await.unwrap();
@@ -1119,14 +1110,7 @@ async fn conditional_live_sources_transforms_and_scalar_limit() {
     b.write_value(&[0], 10.).await.unwrap();
     check(selected.clone(), vec![10., 9., 3., 4.]).await;
     let scalar = selected.slice(range![AxisRange::At(1)]).unwrap();
-    assert_eq!(scalar.read_value(&[]).await.unwrap(), 9.);
-    assert!(scalar.read_blocks().is_err());
-    let (_dir_root, dir) = new_dir("conditional_scalar_copy").await;
-    assert!(
-        Tensor::<FsEntry, f32>::copy_from(dir, &scalar, scalar.layout(), 2)
-            .await
-            .is_err()
-    );
+    check(scalar, vec![9.]).await;
 }
 
 #[tokio::test]

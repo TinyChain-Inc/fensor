@@ -193,11 +193,13 @@ Existing unit-test module names and targeted test commands are unchanged; see [t
 ## Schema validation
 
 `unit/schema/tests.rs` owns the named valid/invalid cases in
-`contiguous_strides_valid_shapes`, `contiguous_strides_reject_invalid_shapes`,
+`rank_zero_has_one_coordinate_and_dense_value`, `contiguous_strides_valid_shapes`,
+`contiguous_strides_reject_invalid_shapes`,
 `compact_linear_blocks_cover_regions_and_progressions`, and
 `compact_flat_rectangles_preserve_exact_coverage`.
-They cover rank, singleton dimensions, edge capacities, empty/zero dimensions,
-and overflow, retaining exact range/stride and structured-error assertions.
+They distinguish the valid dense scalar shape `[]` from invalid sparse scalars
+and zero-length dimensions. They also cover singleton dimensions, edge
+capacities, and overflow with exact range, stride, and structured-error checks.
 
 Sparse owner locking is covered by
 `tensor::sparse_storage::validation_tests::index_guards_preserve_batch_reads_and_partial_updates`:

@@ -309,9 +309,8 @@ are processed sequentially within each output batch. Output transforms map reduc
 and do not move through source axes. Selected output ranges still require their
 source groups.
 
-Native Tensor geometry has nonempty shapes. An all-axis reduction without
-retained dimensions represents its scalar output with shape `[1]`; scalar
-terminal methods return the numerical value directly.
+An all-axis reduction without retained dimensions returns a tensor with
+shape `[1]`. Scalar terminal methods return the numerical value directly.
 
 ## Matrix planning and accumulation
 

@@ -92,8 +92,11 @@ sparse traversal scans occupied block IDs and checks their geometry before readi
 payloads. Ordinary block reads can evaluate other supported mappings in bounded
 batches; indexed ordered reads have stricter geometry/order requirements, described
 under [sparse values](#sparse-values). Sparsity does not guarantee work proportional
-to nonzeros for every transform or aggregate. Rank-zero views cannot be streamed
-or copied, and empty-dimension tensor storage is unsupported.
+to nonzeros for every transform or aggregate.
+
+A dense rank-zero view has shape `[]` and can be streamed or copied as one value
+at coordinate `[]`. Sparse storage requires at least one axis. A zero-length
+dimension such as `[0]` is invalid in either layout.
 
 ## Supported operations
 

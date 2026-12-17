@@ -138,9 +138,7 @@ macro_rules! parity {
 }
 
 parity!(f32_parity, f32, true);
-
 parity!(f64_parity, f64, false);
-
 parity!(u8_parity, u8, false);
 
 #[tokio::test]
@@ -265,8 +263,11 @@ async fn composition_transforms_and_live_sources() {
         .unwrap();
 
     assert_eq!(scalar.read_value(&[]).await.unwrap(), 10.);
-    assert!(scalar.sum_all().await.is_err());
-    assert!(scalar.sum(axes![], false).await.is_err());
+    assert_eq!(scalar.sum_all().await.unwrap(), 10.);
+    let reduced = scalar.sum(axes![], false).await.unwrap();
+
+    assert_eq!(reduced.shape(), &[1]);
+    check(&reduced, &[10.]).await;
 }
 
 macro_rules! sparse_parity {
@@ -313,9 +314,7 @@ macro_rules! sparse_parity {
 }
 
 sparse_parity!(sparse_f32, f32);
-
 sparse_parity!(sparse_f64, f64);
-
 sparse_parity!(sparse_u8, u8);
 
 macro_rules! exceptional {
@@ -359,7 +358,6 @@ macro_rules! exceptional {
 }
 
 exceptional!(f32_exceptional, f32);
-
 exceptional!(f64_exceptional, f64);
 
 #[tokio::test]
@@ -470,7 +468,6 @@ macro_rules! accuracy {
 }
 
 accuracy!(f32_exact_accuracy, f32);
-
 accuracy!(f64_exact_accuracy, f64);
 
 #[tokio::test]
@@ -806,23 +803,14 @@ macro_rules! statistics_dtype {
 }
 
 statistics_dtype!(statistics_u8, u8);
-
 statistics_dtype!(statistics_u16, u16);
-
 statistics_dtype!(statistics_u32, u32);
-
 statistics_dtype!(statistics_u64, u64);
-
 statistics_dtype!(statistics_i8, i8);
-
 statistics_dtype!(statistics_i16, i16);
-
 statistics_dtype!(statistics_i32, i32);
-
 statistics_dtype!(statistics_i64, i64);
-
 statistics_dtype!(statistics_f32, f32);
-
 statistics_dtype!(statistics_f64, f64);
 
 #[cfg(feature = "complex")]
