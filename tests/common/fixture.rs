@@ -2,7 +2,8 @@
 //! numerical case: exact equality, signed zeros, NaNs, and tolerances differ.
 
 use fensor::{
-    AxisRange, Layout, Shape, Tensor, TensorElement, TensorFileEntry, TensorRead, TensorSchema,
+    AxisRange, Layout, Shape, Tensor, TensorElement, TensorFileEntry, TensorGeometry, TensorRead,
+    TensorSchema,
 };
 use futures::TryStreamExt;
 use ha_ndarray::Number;
@@ -164,6 +165,7 @@ pub async fn copied<V: TensorRead>(
         .await
         .unwrap();
 
+    assert_eq!(copy.shape(), view.shape());
     blocks(&copy, expected, equal).await;
     drop(copy);
     cleanup(&root).await;

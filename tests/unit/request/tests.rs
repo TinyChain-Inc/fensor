@@ -199,7 +199,7 @@ fn linear_batches_preserve_boundaries_and_validate_shape() {
         assert_eq!(next, len);
     }
 
-    for shape in [vec![], vec![0], vec![2, 0], vec![u64::MAX, 2]] {
+    for shape in [vec![0], vec![2, 0], vec![u64::MAX, 2]] {
         assert!(linear_requests(&shape).is_err());
     }
 

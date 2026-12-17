@@ -15,7 +15,6 @@ use freqfs::{Cache, DirLock};
 pub mod counters;
 mod file;
 pub mod fixture;
-
 pub mod numbers;
 
 pub use file::FsEntry;
@@ -115,16 +114,10 @@ pub struct CoordIter {
 
 impl CoordIter {
     pub fn new(shape: &[u64]) -> Self {
-        let remaining = if shape.is_empty() {
-            0
-        } else {
-            shape.iter().product()
-        };
-
         Self {
             shape: shape.to_vec(),
             coord: vec![0u64; shape.len()],
-            remaining,
+            remaining: shape.iter().product(),
         }
     }
 }

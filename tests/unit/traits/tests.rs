@@ -36,7 +36,7 @@ fn default_coordinate_adapter_rejects_invalid_shapes_before_reading() {
         }
     }
 
-    for shape in [vec![], vec![0], vec![1, 0]] {
+    for shape in [vec![0], vec![1, 0]] {
         assert!(matches!(
             BlocksOnly(shape).read_coordinate_blocks(),
             Err(crate::Error::InvalidSchema(_))

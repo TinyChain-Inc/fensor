@@ -1,12 +1,13 @@
 //! One storage constructor consumes base tensors and geometric views as readers.
 
-use common::{FsEntry, new_dir};
 use fensor::{
-    AxisRange, Error, Layout, Tensor, TensorArray, TensorGeometry, TensorRead, TensorSchema,
-    TensorSource, TensorTransform, TensorWrite,
+    Error, Layout, Tensor, TensorArray, TensorGeometry, TensorRead, TensorSchema, TensorSource,
+    TensorTransform, TensorWrite,
 };
-use ha_ndarray::{axes, range, shape};
+use ha_ndarray::{axes, shape};
 use number_general::{FloatType, NumberType, UIntType};
+
+use common::{FsEntry, new_dir};
 
 mod common;
 
@@ -86,12 +87,6 @@ async fn copy_propagates_source_and_destination_errors() {
     assert!(out_dir.try_read().unwrap().is_empty());
     assert!(matches!(
         Tensor::copy_from(out_dir.clone(), &source, source.layout(), 0).await,
-        Err(Error::InvalidSchema(_))
-    ));
-
-    let scalar = source.view().slice(range![AxisRange::At(0)]).unwrap();
-    assert!(matches!(
-        Tensor::copy_from(out_dir.clone(), &scalar, scalar.layout(), 2).await,
         Err(Error::InvalidSchema(_))
     ));
 
